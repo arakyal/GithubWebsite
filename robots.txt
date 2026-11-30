@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://arakyal.ca/sitemap.xml

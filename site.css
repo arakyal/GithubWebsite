@@ -467,6 +467,15 @@ header.site-header{
 .pd-acc .acc-body li{padding:3px 0;}
 .pd-acc .acc-body li::before{content:"— "; color:var(--muted);}
 
+/* Size guide on the hoodie page: the diagram is black line art, so it's inverted in dark mode */
+.size-diagram{display:block; width:100%; max-width:420px; margin:4px auto 16px; filter:var(--art-filter); mix-blend-mode:var(--diagram-blend, multiply);}
+:root[data-theme="dark"] .size-diagram{--diagram-blend:screen;}
+.size-table{width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; color:var(--ink);}
+.size-table th, .size-table td{padding:9px 6px; text-align:center; border-bottom:1px solid var(--line); font-weight:400;}
+.size-table thead th{text-transform:uppercase; letter-spacing:0.06em; font-size:10px; font-weight:500; color:var(--muted);}
+.size-table tbody th{font-weight:500;}
+.size-note{margin-top:10px; font-size:12px; color:var(--muted);}
+
 .related{border-top:1px solid var(--line); padding-bottom:40px;}
 
 /* ---------- Drop-list sign-up (footer, home page) ---------- */

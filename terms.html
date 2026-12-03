@@ -152,7 +152,7 @@
         <label class="caps" for="foot-signup-email">Get the next drop first</label>
         <p class="signup-note">One email when a new drop opens.</p>
         <div class="signup-row">
-          <input id="foot-signup-email" type="email" name="email" placeholder="Email address" autocomplete="email" required>
+          <input id="foot-signup-email" type="email" name="email" pattern="[^@\s]+@[^@\s]+\.[A-Za-z]{2,}" title="Enter an email address, like name@email.com" placeholder="Email address" autocomplete="email" required>
           <button type="submit">Notify me</button>
         </div>
         <p class="signup-status" role="status"></p>

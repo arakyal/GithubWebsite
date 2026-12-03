@@ -6,6 +6,9 @@
 // A size can be pre-selected from the URL, e.g. product-vine-hoodie.html?size=M
 (function () {
   // ===================== Settings: edit these =====================
+  // What counts as an email address: something@domain.ending, e.g. name@gmail.com
+  var EMAIL_RE = /^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/;
+
   var CONFIG = {
     // Where orders are sent: the Google Apps Script web app behind the orders spreadsheet
     // (see google-sheet-orders.gs). A Formspree URL also works. 'PREVIEW' = test mode,
@@ -38,8 +41,11 @@
     // For each way to pay: what it means, and what we ask for so we can send them a request
     payInfo: {
       'Interac e-Transfer': { sub: 'You send it to us once we confirm' },
-      'Zelle': { sub: 'We send you a Zelle request', ask: 'What\'s your Zelle?', help: 'The email or phone number linked to your Zelle', placeholder: 'you@email.com or phone number' },
-      'Venmo': { sub: 'We send you a Venmo request', ask: 'What\'s your Venmo?', help: 'Your Venmo username, so we can send the request', placeholder: '@username' },
+      'Zelle': { sub: 'We send you a Zelle request', ask: 'What\'s your Zelle?', help: 'The email or phone number linked to your Zelle', placeholder: 'you@email.com or phone number',
+        // An email, or a phone number with at least 10 digits
+        valid: function (v) { return EMAIL_RE.test(v) || (/^\+?[0-9\s().-]+$/.test(v) && v.replace(/\D/g, '').length >= 10); }, invalid: 'Enter the email or phone number linked to your Zelle, like name@email.com.' },
+      'Venmo': { sub: 'We send you a Venmo request', ask: 'What\'s your Venmo?', help: 'Your Venmo username, so we can send the request', placeholder: '@username',
+        valid: function (v) { return /^@?[A-Za-z0-9_-]{4,30}$/.test(v); }, invalid: 'Enter your Venmo username, like @username.' },
       'Cash': { sub: 'Pay when you pick it up' },
       // Our bank details and Wise link are emailed after we confirm, never shown on the site
       'Wise': { sub: 'Pay in your own currency · we email you a Wise payment link' },
@@ -418,6 +424,14 @@
   }
 
   var MESSAGES = ['Pick at least one size to continue.', 'Choose a pickup city, or ship it and add your address.', 'Fill in your name, email and phone number.', 'Choose how you\'ll pay, and fill in anything still empty.'];
+  // The email must look like name@domain.com, and the Zelle or Venmo handle must match its kind
+  function checkFormats() {
+    var email = els.email.value.trim();
+    els.email.setCustomValidity(email && !EMAIL_RE.test(email) ? 'Enter a real email address, like name@email.com.' : '');
+    var info = CONFIG.payInfo[radio('payment')] || {}, handle = els.pay_handle.value.trim();
+    els.pay_handle.setCustomValidity(!els.pay_handle.disabled && handle && info.valid && !info.valid(handle) ? info.invalid : '');
+  }
+
   function stepValid() {
     var sec = steps[current];
     if (current === 0 && quantity() < 1) {
@@ -426,14 +440,18 @@
       errorEl.textContent = MESSAGES[0];
       return false;
     }
+    checkFormats();
     var bad = Array.prototype.filter.call(sec.querySelectorAll('input, select, textarea'), function (i) {
       return !i.disabled && !i.checkValidity();
     });
     sec.classList.add('tried');
     mark(sec);
     if (!bad.length) return true;
-    errorEl.textContent = MESSAGES[current];
     var first = bad[0];
+    // Say exactly what's wrong when an email or payment handle doesn't look right
+    errorEl.textContent = first.value && first.name === 'email' ? 'Enter a real email address, like name@email.com.'
+      : first.value && first.name === 'pay_handle' ? (CONFIG.payInfo[radio('payment')] || {}).invalid || MESSAGES[current]
+      : MESSAGES[current];
     var box = first.closest('.of-field, .of-cards, .of-sizes, .of-seg') || first;
     box.scrollIntoView({ block: 'center', behavior: 'smooth' });
     if (first.type !== 'radio') first.focus({ preventScroll: true });
@@ -544,6 +562,7 @@
   });
   form.addEventListener('input', function (e) {
     syncTotal();
+    checkFormats();
     if (steps[current].classList.contains('tried')) {
       mark(steps[current]);
       if (!steps[current].querySelector('.invalid')) errorEl.textContent = '';

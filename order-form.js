@@ -40,7 +40,8 @@
     },
     // For each way to pay: what it means, and what we ask for so we can send them a request
     payInfo: {
-      'Interac e-Transfer': { sub: 'You send it to us once we confirm' },
+      'Interac e-Transfer': { sub: 'We send you an e-Transfer request', ask: 'Where should we send the e-Transfer request?', help: 'The email or phone number linked to your bank', placeholder: 'you@email.com',
+        valid: function (v) { return EMAIL_RE.test(v) || (/^\+?[0-9\s().-]+$/.test(v) && v.replace(/\D/g, '').length >= 10); }, invalid: 'Enter the email or phone number linked to your bank, like name@email.com.' },
       'Zelle': { sub: 'We send you a Zelle request', ask: 'What\'s your Zelle?', help: 'The email or phone number linked to your Zelle', placeholder: 'you@email.com or phone number',
         // An email, or a phone number with at least 10 digits
         valid: function (v) { return EMAIL_RE.test(v) || (/^\+?[0-9\s().-]+$/.test(v) && v.replace(/\D/g, '').length >= 10); }, invalid: 'Enter the email or phone number linked to your Zelle, like name@email.com.' },
@@ -669,12 +670,10 @@
     var first = d.name.split(/\s+/)[0];
     var spot = CONFIG.pickup.filter(function (p) { return p.label === d.pickup_location; })[0];
     var pay = d.payment === 'Cash' ? 'Bring cash when you pick it up.'
-      : d.payment === 'Interac e-Transfer' ? 'Once we confirm, send ' + money(d.total, d.currency) + (d.delivery === 'Shipping' ? ' plus shipping' : '') +
-          ' by e-Transfer to ' + CONFIG.email + '. Put ' + d.order_id + ' in the message.'
       : d.payment === 'Wise' ? 'Once we confirm, we email you a Wise payment link for ' + money(d.total, d.currency) + ' plus shipping. Pay it in your own currency.'
       : d.payment === 'Bank transfer' ? 'Once we confirm, we email you our bank details for an international wire. Put ' + d.order_id + ' in the reference.'
       : d.payment === 'To be arranged' ? 'We\'ll sort out payment with you.'
-      : d.pay_handle ? 'We send a ' + d.payment + ' request to ' + d.pay_handle + ' once we confirm. Just accept it.'
+      : d.pay_handle ? 'We send ' + (/^[AEIOU]/i.test(d.payment) ? 'an ' : 'a ') + d.payment + ' request to ' + d.pay_handle + ' once we confirm. Just accept it.'
       : 'Pay by ' + d.payment + ' once we confirm. We\'ll send you the details.';
     var getIt = d.delivery === 'Pickup'
       ? (spot && spot.place

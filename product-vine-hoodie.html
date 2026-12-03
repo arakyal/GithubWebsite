@@ -105,7 +105,10 @@
   <div class="pd-info">
     <p class="pd-eyebrow caps">Drop II — Vine &amp; Cross</p>
     <h1 class="pd-title">Vine and Cross Hoodie</h1>
-    <p class="pd-price">$100 CAD</p>
+    <div class="pd-prices" aria-label="Price">
+      <div><strong>$100 CAD</strong><span>Canada</span></div>
+      <div><strong>$75 USD</strong><span>United States</span></div>
+    </div>
     <p class="pd-desc">Brushed fleece, embroidered cross at the chest, vine linework running the left sleeve.</p>
 
     <div class="pd-block">
@@ -121,13 +124,8 @@
 
     <div class="pd-block">
       <p class="pd-label caps"><span>Order</span></p>
-      <p class="order-hint" id="order-hint">Pick a size, then message us to place your order.</p>
-      <div class="order-btns">
-        <a class="pay-btn primary" id="order-dm" href="https://ig.me/m/arakyalclothing" target="_blank" rel="noopener">DM us on Instagram<span class="btn-sub">@arakyalclothing · we'll copy your message</span></a>
-        <a class="pay-btn" id="order-email" href="mailto:arakyalclothing@gmail.com">Email us<span class="btn-sub">arakyalclothing@gmail.com</span></a>
-      </div>
-      <p class="pd-note" id="order-status" role="status"></p>
-      <p class="pd-note">We'll reply to confirm your order and how to pay. Free pickup in Toronto (within 50km) or Detroit, or we'll quote shipping to your address.</p>
+      <p class="order-hint" id="order-hint">Pick a size, then order. Pickup or shipping, and you pay once we confirm.</p>
+      <button type="button" class="order-open" id="order-open">Order now</button>
     </div>
 
     <div class="pd-acc">
@@ -163,8 +161,8 @@
             <summary class="caps">Shipping &amp; pickup</summary>
             <div class="acc-body">
               <ul>
-                <li>Free pickup within 50km of Toronto, or in Detroit. Tell us your city when you order and we'll arrange a time.</li>
-                <li>Prefer to ship? Send us your address when you order and we'll quote shipping.</li>
+                <li>Free pickup within 50km of Toronto, or in Detroit. Choose it in the order form.</li>
+                <li>Prefer to ship? Enter your address in the order form and we'll quote shipping.</li>
               </ul>
             </div>
           </details>
@@ -251,8 +249,10 @@
     img.classList.add('active');
   }
   window.ORDER_ITEM = 'Vine Hoodie';
+  window.ORDER_PRICE = 100;
+  window.ORDER_PRICE_USD = 75;
 </script>
-<script src="order.js"></script>
+<script src="order-form.js"></script>
 
 </body>
 </html>

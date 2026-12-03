@@ -25,18 +25,25 @@
       { label: 'Toronto', place: 'St. Mary Armenian Apostolic Church', address: '45 Hallcrown Pl, North York, ON M2J 4Y4', when: '', country: 'Canada' }
     ],
     // Countries you ship to
-    shipTo: ['Canada', 'United States'],
+    // Countries you ship to. 'Worldwide' asks for the country; those orders are priced in CAD
+    // and we message the buyer about payment, since e-Transfer, Zelle and Venmo are local only.
+    shipTo: ['Canada', 'United States', 'Worldwide'],
     // How buyers pay, by country. 'Cash' is only offered for pickup.
     payment: {
       'Canada': ['Interac e-Transfer'],
-      'United States': ['Zelle', 'Venmo', 'Cash']
+      'United States': ['Zelle', 'Venmo', 'Cash'],
+      // Any other country (worldwide shipping)
+      'Worldwide': ['Wise', 'Bank transfer']
     },
     // For each way to pay: what it means, and what we ask for so we can send them a request
     payInfo: {
       'Interac e-Transfer': { sub: 'You send it to us once we confirm' },
       'Zelle': { sub: 'We send you a Zelle request', ask: 'What\'s your Zelle?', help: 'The email or phone number linked to your Zelle', placeholder: 'you@email.com or phone number' },
       'Venmo': { sub: 'We send you a Venmo request', ask: 'What\'s your Venmo?', help: 'Your Venmo username, so we can send the request', placeholder: '@username' },
-      'Cash': { sub: 'Pay when you pick it up' }
+      'Cash': { sub: 'Pay when you pick it up' },
+      // Our bank details and Wise link are emailed after we confirm, never shown on the site
+      'Wise': { sub: 'Pay in your own currency · we email you a Wise payment link' },
+      'Bank transfer': { sub: 'International wire · we email you our bank details' }
     }
   };
   // ================================================================
@@ -126,7 +133,7 @@
   var stepGet = step(1, 'How do you want it?', '',
     '<div class="of-ways">' +
       CONFIG.pickup.map(function (p, i) { return way(p.label, p.label, 'Pickup', pickupSub(p), 'Free', i); }).join('') +
-      way('Shipping', 'Ship it', 'To your door', 'Canada or the US · we quote the cost', '', CONFIG.pickup.length) +
+      way('Shipping', 'Ship it', 'To your door', 'Canada, the US or worldwide · we quote the cost', '', CONFIG.pickup.length) +
     '</div>' +
     // What the choice means, kept as plain fields for the rest of the form
     '<div hidden>' +
@@ -138,6 +145,7 @@
       '<div class="of-seg">' + CONFIG.shipTo.map(function (c, i) {
         return '<label><input type="radio" name="country" value="' + esc(c) + '"' + (i === 0 ? ' checked' : '') + ' required><span>' + esc(c) + '</span></label>';
       }).join('') + '</div>' +
+      '<div data-other-country hidden>' + field('Country', '<input name="country_other" autocomplete="country-name" required disabled>') + '</div>' +
       field('Street address', '<input name="address_line1" autocomplete="address-line1" required>') +
       field('Apartment, unit' + OPTIONAL, '<input name="address_line2" autocomplete="address-line2">') +
       '<div class="of-row">' +
@@ -145,8 +153,7 @@
         field('<span data-region>Province</span>', '<input name="region" autocomplete="address-level1" required>') +
       '</div>' +
       field('<span data-postal>Postal code</span>', '<input name="postal_code" autocomplete="postal-code" autocapitalize="characters" required>', 'half') +
-      '<p class="of-hint">We\'ll email you the shipping cost before you pay. Somewhere else? ' +
-        '<a href="https://ig.me/m/' + CONFIG.instagram + '" target="_blank" rel="noopener">DM us</a>.</p>' +
+      '<p class="of-hint" data-ship-hint>We\'ll email you the shipping cost before you pay.</p>' +
     '</fieldset>');
 
   var stepYou = step(2, 'About you', 'Four quick questions, so we can confirm your order.',
@@ -233,7 +240,7 @@
   function buyerCountry() {
     var d = radio('delivery');
     if (d === 'Pickup') { var p = pickupSpot(); return p ? p.country : ''; }
-    if (d === 'Shipping') return radio('country');
+    if (d === 'Shipping') return shipCountry();
     return '';
   }
   function pickupLine(p) {
@@ -243,7 +250,7 @@
   function getItLine() {
     var d = radio('delivery');
     if (d === 'Pickup') return radio('pickup_location') ? 'Pickup in ' + radio('pickup_location') : 'Pickup';
-    if (d === 'Shipping') return 'Ship to ' + (radio('country') || '');
+    if (d === 'Shipping') return 'Ship to ' + (shipCountry() || '');
     return '—';
   }
 
@@ -306,14 +313,27 @@
     });
   }
 
-  function syncCountry() {
+  // The country picked, or the one typed in for worldwide shipping
+  function shipCountry() {
     var c = radio('country');
-    form.querySelector('[data-region]').textContent = c === 'United States' ? 'State' : 'Province';
-    form.querySelector('[data-postal]').textContent = c === 'United States' ? 'ZIP code' : 'Postal code';
+    return c === 'Worldwide' ? (els.country_other.value.trim() || 'Worldwide') : c;
+  }
+  function syncCountry() {
+    var c = radio('country'), world = c === 'Worldwide';
+    var other = form.querySelector('[data-other-country]');
+    other.hidden = !world; els.country_other.disabled = !world;
+    // Not every country has states or postal codes, so they're optional outside Canada and the US
+    els.region.required = !world; els.postal_code.required = !world;
+    form.querySelector('[data-region]').innerHTML = (c === 'United States' ? 'State' : world ? 'State / region' : 'Province') + (world ? OPTIONAL : '');
+    form.querySelector('[data-postal]').innerHTML = (c === 'United States' ? 'ZIP code' : 'Postal code') + (world ? OPTIONAL : '');
+    form.querySelector('[data-ship-hint]').textContent = world
+      ? 'We\'ll email you the shipping cost and how to pay. Import duties or taxes may be charged by your country.'
+      : 'We\'ll email you the shipping cost before you pay.';
   }
 
   function payOptions() {
-    var list = (CONFIG.payment[buyerCountry()] || []).slice();
+    var world = radio('delivery') === 'Shipping' && radio('country') === 'Worldwide';
+    var list = (CONFIG.payment[world ? 'Worldwide' : buyerCountry()] || []).slice();
     if (radio('delivery') !== 'Pickup') list = list.filter(function (p) { return p.toLowerCase() !== 'cash'; });
     return list;
   }
@@ -352,7 +372,7 @@
   function renderReview() {
     var d = radio('delivery');
     var where = d === 'Shipping'
-      ? [els.address_line1.value, els.address_line2.value, els.city.value, els.region.value, els.postal_code.value, radio('country')]
+      ? [els.address_line1.value, els.address_line2.value, els.city.value, els.region.value, els.postal_code.value, shipCountry()]
           .map(function (s) { return s.trim(); }).filter(Boolean).join(', ')
       : pickupLine(pickupSpot());
     var rows = [
@@ -632,6 +652,8 @@
     var pay = d.payment === 'Cash' ? 'Bring cash when you pick it up.'
       : d.payment === 'Interac e-Transfer' ? 'Once we confirm, send ' + money(d.total, d.currency) + (d.delivery === 'Shipping' ? ' plus shipping' : '') +
           ' by e-Transfer to ' + CONFIG.email + '. Put ' + d.order_id + ' in the message.'
+      : d.payment === 'Wise' ? 'Once we confirm, we email you a Wise payment link for ' + money(d.total, d.currency) + ' plus shipping. Pay it in your own currency.'
+      : d.payment === 'Bank transfer' ? 'Once we confirm, we email you our bank details for an international wire. Put ' + d.order_id + ' in the reference.'
       : d.payment === 'To be arranged' ? 'We\'ll sort out payment with you.'
       : d.pay_handle ? 'We send a ' + d.payment + ' request to ' + d.pay_handle + ' once we confirm. Just accept it.'
       : 'Pay by ' + d.payment + ' once we confirm. We\'ll send you the details.';

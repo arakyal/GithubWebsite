@@ -30,7 +30,7 @@
     shipTo: ['Canada', 'United States', 'Worldwide'],
     // How buyers pay, by country. 'Cash' is only offered for pickup.
     payment: {
-      'Canada': ['Interac e-Transfer'],
+      'Canada': ['Interac e-Transfer', 'Cash'],
       'United States': ['Zelle', 'Venmo', 'Cash'],
       // Any other country (worldwide shipping)
       'Worldwide': ['Wise', 'Bank transfer']

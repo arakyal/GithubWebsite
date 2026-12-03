@@ -6,37 +6,37 @@
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://arakyal.ca/product-vine-hoodie.html</loc>
+    <loc>https://arakyal.ca/product-vine-hoodie</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://arakyal.ca/product-khatchkar-tee.html</loc>
+    <loc>https://arakyal.ca/product-khatchkar-tee</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://arakyal.ca/lookbook.html</loc>
+    <loc>https://arakyal.ca/lookbook</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://arakyal.ca/church.html</loc>
+    <loc>https://arakyal.ca/church</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://arakyal.ca/contact.html</loc>
+    <loc>https://arakyal.ca/contact</loc>
     <changefreq>yearly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://arakyal.ca/privacy.html</loc>
+    <loc>https://arakyal.ca/privacy</loc>
     <changefreq>yearly</changefreq>
     <priority>0.2</priority>
   </url>
   <url>
-    <loc>https://arakyal.ca/terms.html</loc>
+    <loc>https://arakyal.ca/terms</loc>
     <changefreq>yearly</changefreq>
     <priority>0.2</priority>
   </url>

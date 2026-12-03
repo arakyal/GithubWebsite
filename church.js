@@ -657,7 +657,7 @@
     if (!nearby) return;
     if (nearby.descend) { travel('pit'); return; }
     if (nearby.ascend) { travel('church'); return; }
-    if (nearby.leave) { window.location.href = 'index.html'; return; }
+    if (nearby.leave) { window.location.href = '/'; return; }
     if (nearby.pray) { player.dir = 3; bell(); openDialog(HAYR_MER); return; }
     if (nearby.pages) { openDialog(nearby.pages); return; }
     var stand = stands[nearby.stand];

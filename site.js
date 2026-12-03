@@ -34,7 +34,7 @@
   }
 
   // ---- "Enter Church" link: split into letters so they can wave ----
-  document.querySelectorAll('a[href="church.html"]').forEach(function (link) {
+  document.querySelectorAll('a[href="/church"]').forEach(function (link) {
     var text = link.textContent;
     link.classList.add('church-link');
     link.setAttribute('aria-label', text);

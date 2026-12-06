@@ -1107,3 +1107,6 @@ dialog.of[open]{animation:of-pop 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);}
 .sc-step output{min-width:28px; text-align:center; font-variant-numeric:tabular-nums;}
 .order-open:disabled{opacity:0.6; cursor:wait;}
 .size-btn:disabled{cursor:default;}
+.pd-acc .acc-sub{margin:6px 0 6px; font-size:11px; letter-spacing:0.14em; color:var(--ink);}
+.pd-acc .acc-sub ~ .acc-sub{margin-top:18px;}
+.pd-acc .acc-note{margin-top:8px; color:var(--muted); font-size:12px;}

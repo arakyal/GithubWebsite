@@ -1091,3 +1091,15 @@ dialog.of[open]{animation:of-pop 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);}
 .tried .of-sq-list.invalid .of-sq{border-left-color:var(--red);}
 .of-sq-guide{margin-top:4px;}
 @media (max-width:420px){ .of-sq-fit{font-size:11px;} .of-sq{padding-left:12px;} }
+
+/* ---------- Shopify checkout on product pages (shop-checkout.js) ---------- */
+.sc-bag{display:flex; flex-direction:column; margin-bottom:14px; border-top:1px solid var(--line);}
+.sc-bag[hidden]{display:none;}
+.sc-line{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); font-size:14px;}
+.sc-step{display:inline-flex; align-items:center; border:1px solid var(--line);}
+.sc-step button{width:36px; height:36px; font:inherit; font-size:16px; background:none; color:var(--ink); border:0; cursor:pointer;}
+.sc-step button:hover:not(:disabled), .sc-step button:focus-visible{background:var(--ink); color:var(--bg); outline:none;}
+.sc-step button:disabled{color:var(--disabled); cursor:default;}
+.sc-step output{min-width:28px; text-align:center; font-variant-numeric:tabular-nums;}
+.order-open:disabled{opacity:0.6; cursor:wait;}
+.size-btn:disabled{cursor:default;}

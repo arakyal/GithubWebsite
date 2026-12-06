@@ -1110,3 +1110,12 @@ dialog.of[open]{animation:of-pop 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);}
 .pd-acc .acc-sub{margin:6px 0 6px; font-size:11px; letter-spacing:0.14em; color:var(--ink);}
 .pd-acc .acc-sub ~ .acc-sub{margin-top:18px;}
 .pd-acc .acc-note{margin-top:8px; color:var(--muted); font-size:12px;}
+
+/* Home shop section on desktop: at least 20% narrower, and small enough that a
+   card's whole photo plus its name and price fit below the menu bar on one screen */
+@media (min-width:901px){
+  #shop .row-head, #shop .grid{
+    max-width:min(80%, max(640px, calc((100vh - 190px) * 1.6 + 50px)));
+    margin-left:auto; margin-right:auto;
+  }
+}

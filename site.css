@@ -643,10 +643,14 @@ footer{
   .doc, .contact{grid-template-columns:minmax(0, 1fr); gap:32px;}
   .doc-toc{position:static; flex-direction:row; flex-wrap:wrap; gap:8px 18px;}
 }
-@media (max-width:760px){
-  :root{--gutter:14px; --header-h:60px;}
+/* Tablets (iPad portrait and landscape) and phones: the full desktop menu
+   doesn't fit beside the logo, so use the menu button and drawer */
+@media (max-width:1099px){
   .nav-left, .nav-right .hide-sm{display:none;}
   .nav-toggle{display:flex;}
+}
+@media (max-width:760px){
+  :root{--gutter:14px; --header-h:60px;}
   .logo{height:44px;}
   .logo img{height:122px; margin-top:-37px;}
   .gallery-thumbs{grid-template-columns:repeat(5, minmax(0, 1fr));}

@@ -8,6 +8,7 @@
    - Starts off for visitors who ask their device to reduce motion (they can turn it on).
    - With a mouse, moving over a drift starts a snowball. It rolls along the top edge
      under the pointer, picking up snow and growing; click to throw it.
+     If it gets too big it wobbles and collapses back into a heap of snow.
      On touch screens, tapping a drift scoops it up and tosses it.
      Snowballs burst where they land and leave a bit of snow.
    - Never blocks taps, and pauses while the tab is hidden. */
@@ -23,6 +24,7 @@
   var BELOW = 3;      // and below it, for the soft shadow
   var GRAVITY = 1500; // px per second squared, for snowballs
   var MAX_BALL = 26;  // biggest snowball radius, in px
+  var CRUMBLE = 0.5;  // seconds a too-big snowball wobbles before it collapses
 
   var toggles = Array.prototype.slice.call(document.querySelectorAll('.snow-toggle'));
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -200,8 +202,16 @@
   // Move a carried ball: roll along the top edge under the pointer, picking up snow
   function carry(b, dt) {
     if (!pointer) return;
+    // Too big: stop rolling, wobble, then fall in on itself
+    if (b.crumble != null) {
+      b.crumble += dt;
+      if (b.crumble >= CRUMBLE) collapse(b);
+      return;
+    }
+    if (b.r >= MAX_BALL - 0.6) { b.crumble = 0; return; }
     var L = ledgeUnder(pointer.x, pointer.y);
     var ease = Math.min(1, dt * 14), ox = b.x;
+    b.ledge = L;
     if (L) {
       var tx = Math.max(L.l + b.r * 0.5, Math.min(L.r - b.r * 0.5, pointer.x));
       b.x += (tx - b.x) * ease;
@@ -231,6 +241,28 @@
     b.idle = b.snow > before || b.snow >= 3 ? 0 : (b.idle || 0) + dt;
   }
 
+  // A snowball that got too big slumps into a heap of snow where it stood
+  function collapse(b) {
+    var L = b.ledge;
+    for (var i = 0; i < 46; i++) {
+      var a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * b.r;
+      var x = b.x + Math.cos(a) * d, y = b.y + Math.sin(a) * d;
+      bits.push({ x: x, y: y, vx: (x - b.x) * (2 + Math.random() * 4), vy: -40 + Math.random() * 80,
+        r: 1 + Math.random() * 2.4, life: 0.35 + Math.random() * 0.4, age: 0, floor: L ? L.t - 1 : null });
+    }
+    if (L) {
+      var c0 = colAt(L, b.x - b.r * 1.4), c1 = colAt(L, b.x + b.r * 1.4), mid = colAt(L, b.x);
+      for (var j = c0; j <= c1; j++) {
+        var k = 1 - Math.abs(j - mid) / (c1 - c0 + 1) * 2;
+        L.p[j] = Math.min(MAX_PILE, L.p[j] + MAX_PILE * Math.max(0.25, k));
+      }
+      L.p.dirty = true;
+    }
+    balls.splice(balls.indexOf(b), 1);
+    held = null;
+    setGrab(false);
+  }
+
   function splat(b, L) {
     var count = Math.round(10 + b.r * 1.5);
     for (var i = 0; i < count; i++) {
@@ -245,6 +277,13 @@
   var SPECKS = [[0.55, 0.3, 0.13], [0.35, 2.2, 0.1], [0.7, 3.6, 0.09], [0.2, 4.8, 0.08], [0.62, 5.5, 0.11], [0.45, 1.3, 0.07]];
   function drawBall(b, light) {
     ctx.save();
+    if (b.crumble != null) {
+      // shiver and sag before it gives way
+      var k = b.crumble / CRUMBLE, sq = 0.18 * k * k;
+      ctx.translate(b.x + Math.sin(b.crumble * 55) * 1.6 * k, b.y + b.r * sq);
+      ctx.scale(1 + sq, 1 - sq);
+      ctx.translate(-b.x, -b.y);
+    }
     var g = ctx.createRadialGradient(b.x - b.r * 0.35, b.y - b.r * 0.4, b.r * 0.1, b.x, b.y, b.r);
     g.addColorStop(0, '#ffffff');
     g.addColorStop(1, light ? '#d3dbe6' : '#dde3ec');
@@ -354,6 +393,7 @@
       if (B.age >= B.life) { bits.splice(bt, 1); continue; }
       B.vy += GRAVITY * 0.6 * dt;
       B.x += B.vx * dt; B.y += B.vy * dt;
+      if (B.floor != null && B.y > B.floor - B.r) { B.y = B.floor - B.r; B.vy = 0; B.vx *= 0.8; }
       ctx.globalAlpha = 1 - B.age / B.life;
       ctx.beginPath();
       ctx.arc(B.x, B.y, B.r, 0, Math.PI * 2);
@@ -464,6 +504,7 @@
   document.addEventListener('pointerdown', function (e) {
     if (!on || (e.button && e.button !== 0)) return;
     if (held && held.carried) {
+      if (held.crumble != null) return; // already falling apart
       // Click to throw the snowball you've been rolling
       track(held, e);
       release('throw');

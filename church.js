@@ -6,6 +6,9 @@
   // The scene is laid out in logical pixels: 240 wide, north wall on top, door at the bottom
   var VW = 240, SCENE_H = 328;
   var GOLD = '#c9a45a', BRIGHT_GOLD = '#f2c14e', SKIN = '#e6bf96';
+  // December to February the plain, the hill and Ararat are under snow, and it snows outside
+  var WINTER = (function (m) { return m === 11 || m < 2; })(new Date().getMonth());
+  var SNOW = '#f4f7fb', SNOW_SHADE = '#cdd7e3';
 
   var canvas = document.getElementById('game');
   var ctx = canvas.getContext('2d');
@@ -71,7 +74,8 @@
   // Mount Ararat as seen from Khor Virap, on a 200x110 panel: Sis on the left, Masis on the right
   function drawArarat(c) {
     var sky = c.createLinearGradient(0, 0, 0, 84);
-    sky.addColorStop(0, '#4f8fd8'); sky.addColorStop(1, '#d6e8f6');
+    if (WINTER) { sky.addColorStop(0, '#7f9fc4'); sky.addColorStop(1, '#e4ebf3'); }
+    else { sky.addColorStop(0, '#4f8fd8'); sky.addColorStop(1, '#d6e8f6'); }
     R(c, 0, 0, 200, 84, sky);
     R(c, 14, 14, 22, 3, 'rgba(255,255,255,0.8)'); R(c, 18, 12, 12, 2, 'rgba(255,255,255,0.8)');
     R(c, 150, 10, 26, 3, 'rgba(255,255,255,0.8)'); R(c, 156, 8, 12, 2, 'rgba(255,255,255,0.8)');
@@ -85,15 +89,26 @@
     poly(c, [132, 22, 137, 25, 143, 33, 153, 47, 166, 62, 192, 82, 140, 82], '#5f7099');
     poly(c, [113, 45, 121, 34, 127, 26, 132, 22, 137, 25, 143, 33, 150, 43, 146, 41, 142, 47, 138, 41, 134, 49, 130, 42, 126, 48, 121, 42, 117, 47], '#f4f7fc');
     poly(c, [132, 22, 137, 25, 143, 33, 150, 43, 146, 41, 142, 47, 138, 41, 134, 49], '#d3dcee');
+    if (WINTER) {
+      // snow most of the way down both peaks
+      poly(c, [36, 69, 40, 64, 49, 51, 54, 45, 59, 51, 68, 64, 72, 69, 66, 67, 61, 71, 56, 66, 50, 71, 44, 66], '#eef2f8');
+      poly(c, [91, 68, 98, 62, 111, 48, 121, 34, 127, 26, 132, 22, 137, 25, 143, 33, 153, 47, 166, 62, 174, 68,
+        166, 66, 158, 71, 150, 65, 142, 72, 134, 66, 126, 72, 118, 66, 110, 71, 102, 66, 96, 70], '#eef2f8');
+      poly(c, [132, 22, 137, 25, 143, 33, 153, 47, 166, 62, 174, 68, 166, 66, 158, 71, 150, 65, 142, 72, 134, 66], '#d3dcee');
+    }
     var haze = c.createLinearGradient(0, 68, 0, 84);
     haze.addColorStop(0, 'rgba(230,238,248,0)'); haze.addColorStop(1, 'rgba(230,238,248,0.8)');
     R(c, 0, 68, 200, 16, haze);
     // The Ararat plain, with vineyard rows
     var plain = c.createLinearGradient(0, 82, 0, 110);
-    plain.addColorStop(0, '#9db36a'); plain.addColorStop(1, '#5e7d3a');
+    if (WINTER) { plain.addColorStop(0, '#e9eef4'); plain.addColorStop(1, '#c3cfdc'); }
+    else { plain.addColorStop(0, '#9db36a'); plain.addColorStop(1, '#5e7d3a'); }
     R(c, 0, 82, 200, 28, plain);
-    for (var y = 90; y < 110; y += 4) R(c, 0, y, 200, 1, 'rgba(40,60,20,0.25)');
-    [20, 24, 96, 168, 174].forEach(function (x) { R(c, x, 77, 2, 8, '#3f5a2c'); });
+    for (var y = 90; y < 110; y += 4) R(c, 0, y, 200, 1, WINTER ? 'rgba(70,90,120,0.16)' : 'rgba(40,60,20,0.25)');
+    [20, 24, 96, 168, 174].forEach(function (x) {
+      R(c, x, 77, 2, 8, WINTER ? '#4a4038' : '#3f5a2c');
+      if (WINTER) R(c, x, 77, 2, 1, SNOW);
+    });
   }
 
   // Arched window showing a slice of the Ararat panel, starting at panX
@@ -107,6 +122,7 @@
     drawArarat(c);
     c.restore();
     R(c, x - 3, y + h, w + 6, 3, '#9a8773');
+    if (WINTER) { R(c, x - 2, y + h - 1, w + 4, 2, SNOW); R(c, x - 1, y + h - 2, w - 6, 1, SNOW); }
     R(c, x - 3, y + h + 3, w + 6, 2, 'rgba(0,0,0,0.3)');
   }
 
@@ -388,23 +404,36 @@
     var c = bgOut.getContext('2d'), rnd = seeded(915), x, y, i;
     c.setTransform(K, 0, 0, K, 0, 0);
     c.save(); c.translate(0, -8); c.scale(1.2, 1.2); drawArarat(c); c.restore();
-    R(c, 0, 122, VW, 40, '#5e7d3a');
+    R(c, 0, 122, VW, 40, WINTER ? '#c3cfdc' : '#5e7d3a');
 
     // The hill, lighter toward the top, with terrace lines to show the climb
     var grass = c.createLinearGradient(0, 120, 0, OUT_H);
-    grass.addColorStop(0, '#b9b06a'); grass.addColorStop(1, '#7f8f4a');
+    if (WINTER) { grass.addColorStop(0, '#f5f8fb'); grass.addColorStop(1, '#d6dfe9'); }
+    else { grass.addColorStop(0, '#b9b06a'); grass.addColorStop(1, '#7f8f4a'); }
     c.fillStyle = grass; c.beginPath(); c.moveTo(0, OUT_H);
     for (x = 0; x <= VW; x += 4) c.lineTo(x, ridge(x));
     c.lineTo(VW, OUT_H); c.closePath(); c.fill();
+    if (WINTER) {
+      c.strokeStyle = 'rgba(110,130,165,0.45)'; c.lineWidth = 1; c.beginPath();
+      for (x = 0; x <= VW; x += 4) c[x ? 'lineTo' : 'moveTo'](x, ridge(x) + 0.5);
+      c.stroke();
+      var under = c.createLinearGradient(0, 120, 0, 175);
+      under.addColorStop(0, 'rgba(140,160,190,0.22)'); under.addColorStop(1, 'rgba(140,160,190,0)');
+      c.save(); c.beginPath(); c.moveTo(0, OUT_H);
+      for (x = 0; x <= VW; x += 4) c.lineTo(x, ridge(x));
+      c.lineTo(VW, OUT_H); c.closePath(); c.clip(); R(c, 0, 120, VW, 55, under); c.restore();
+    }
     for (i = 1; i < 8; i++) for (x = 0; x < VW; x += 2) {
-      R(c, x, Math.round(ridge(x) + i * 24 * (1 - 0.35 * Math.exp(-Math.pow((x - 176) / 70, 2))) + Math.sin(x * 0.11 + i) * 2), 2, 1, 'rgba(60,70,20,0.16)');
+      R(c, x, Math.round(ridge(x) + i * 24 * (1 - 0.35 * Math.exp(-Math.pow((x - 176) / 70, 2))) + Math.sin(x * 0.11 + i) * 2), 2, 1, WINTER ? 'rgba(80,100,135,0.13)' : 'rgba(60,70,20,0.16)');
     }
     for (i = 0; i < 260; i++) {
       x = (rnd() * VW) | 0; y = (ridge(x) + 6 + rnd() * (OUT_H - ridge(x) - 8)) | 0;
-      R(c, x, y, 2, 1, rnd() < 0.5 ? 'rgba(255,250,190,0.22)' : 'rgba(50,70,20,0.22)');
+      var hi = rnd() < 0.5;
+      R(c, x, y, 2, 1, WINTER ? (hi ? 'rgba(255,255,255,0.6)' : 'rgba(90,110,145,0.16)') : hi ? 'rgba(255,250,190,0.22)' : 'rgba(50,70,20,0.22)');
     }
     [[150, 300, 7], [226, 250, 5], [140, 190, 4], [200, 320, 6], [118, 322, 5]].forEach(function (s) {
       R(c, s[0], s[1], s[2], s[2] - 2, '#8c857a'); R(c, s[0], s[1], s[2], 1, '#aaa397'); R(c, s[0], s[1] + s[2] - 2, s[2], 1, 'rgba(0,0,0,0.25)');
+      if (WINTER) { R(c, s[0], s[1] - 1, s[2], 2, SNOW); R(c, s[0] + 1, s[1] - 2, s[2] - 2, 1, SNOW); }
     });
 
     // Dirt path from the church door up to the flag
@@ -412,7 +441,8 @@
       c.strokeStyle = col; c.lineWidth = width; c.lineJoin = c.lineCap = 'round';
       c.beginPath(); c.moveTo(60, 300); c.lineTo(112, 306); c.lineTo(156, 278); c.lineTo(190, 236); c.lineTo(152, 200); c.lineTo(184, 164); c.lineTo(176, 136); c.stroke();
     }
-    path(10, '#a8925f'); path(7, '#cdb887');
+    if (WINTER) { path(10, '#c9cfd6'); path(7, '#dde2e8'); }
+    else { path(10, '#a8925f'); path(7, '#cdb887'); }
 
     // The church: tuff walls, pitched roof, and a drum with a pointed dome and cross
     R(c, 20, 290, 80, 4, 'rgba(0,0,0,0.22)');
@@ -428,6 +458,15 @@
     c.fillStyle = '#8a7764'; c.beginPath(); c.moveTo(50, 290); c.lineTo(50, 272); c.arc(60, 272, 10, Math.PI, 0); c.lineTo(70, 290); c.fill();
     c.fillStyle = '#17110e'; c.beginPath(); c.moveTo(53, 290); c.lineTo(53, 273); c.arc(60, 273, 7, Math.PI, 0); c.lineTo(67, 290); c.fill();
     R(c, 28, 236, 5, 14, '#17110e'); R(c, 87, 236, 5, 14, '#17110e');
+    if (WINTER) {
+      poly(c, [14, 218, 60, 190, 106, 218, 98, 214, 90, 216, 80, 208, 70, 210, 60, 202, 50, 210, 40, 208, 30, 216, 22, 214], SNOW);
+      poly(c, [60, 190, 106, 218, 98, 214, 90, 216, 80, 208, 70, 210, 60, 202], SNOW_SHADE);
+      poly(c, [50, 146, 60, 126, 70, 146, 66, 143, 62, 147, 58, 142, 54, 147], SNOW);
+      poly(c, [60, 126, 70, 146, 66, 143, 62, 147, 60, 140], SNOW_SHADE);
+      R(c, 44, 161, 32, 2, SNOW); R(c, 17, 289, 3, 1, SNOW); R(c, 100, 289, 3, 1, SNOW);
+      R(c, 50, 263, 20, 1, 'rgba(244,247,251,0.9)');
+      R(c, 27, 235, 7, 1, SNOW); R(c, 86, 235, 7, 1, SNOW);
+    }
 
     // The emblem's cross for the top of the flagpole, drawn once
     crossSprite = document.createElement('canvas');
@@ -471,6 +510,11 @@
     R(c, x - 7, by - 20, 2, 5, B); R(c, x - 9, by - 17, 2, 2, B);                    // arm to the hilt
     R(c, x - 9, by - 15, 2, 15, L); R(c, x - 8, by - 15, 1, 14, G);                  // sword
     R(c, x - 11, by - 15, 6, 1, L); R(c, x - 9, by - 19, 2, 2, L);
+    if (WINTER) {
+      R(c, x - 13, y - 14, 26, 2, SNOW); R(c, x - 12, y - 15, 22, 1, SNOW);          // plinth
+      R(c, x - 2, by - 28, 5, 1, SNOW); R(c, x - 8, by - 23, 4, 1, SNOW); R(c, x + 4, by - 23, 4, 1, SNOW);
+      R(c, x + 4, by - 33, 4, 1, SNOW); R(c, x - 11, by - 16, 6, 1, SNOW);
+    }
   }
 
   function drawTree(c, o) {
@@ -478,16 +522,64 @@
     R(c, o.x - 1, o.y - 8, 2, 8, '#5a4026');
     R(c, o.x - 4, o.y - 34, 8, 28, '#3f5a2c'); R(c, o.x - 3, o.y - 39, 6, 6, '#3f5a2c'); R(c, o.x - 2, o.y - 42, 4, 4, '#3f5a2c');
     R(c, o.x - 4, o.y - 34, 3, 28, '#4f6e36'); R(c, o.x - 3, o.y - 39, 2, 6, '#4f6e36'); R(c, o.x + 2, o.y - 32, 2, 24, '#314820');
+    if (WINTER) {
+      R(c, o.x - 2, o.y - 42, 4, 2, SNOW); R(c, o.x - 3, o.y - 39, 6, 1, SNOW);
+      R(c, o.x - 4, o.y - 33, 8, 2, SNOW); R(c, o.x - 4, o.y - 25, 8, 1, SNOW); R(c, o.x - 4, o.y - 17, 8, 1, SNOW);
+      R(c, o.x + 1, o.y - 24, 3, 1, SNOW_SHADE); R(c, o.x + 1, o.y - 16, 3, 1, SNOW_SHADE);
+    }
+  }
+
+  // Winter: snow falling over the hill, and footprints that fill back in
+  var snowfall = [], prints = [], lastSnowT = 0, stepGap = 0, lastStep = null;
+  if (WINTER) {
+    var snowRnd = seeded(77);
+    for (var sf = 0; sf < 110; sf++) {
+      var near = snowRnd() < 0.3;
+      snowfall.push({ x: snowRnd() * VW, y: snowRnd() * OUT_H, v: near ? 20 + snowRnd() * 8 : 9 + snowRnd() * 6,
+        size: near ? 2 : 1, ph: snowRnd() * 7, a: near ? 0.95 : 0.7 });
+    }
+  }
+  function drawSnowfall(c, t, top, h) {
+    var dt = Math.min(0.05, Math.max(0, t - lastSnowT));
+    lastSnowT = t;
+    for (var i = 0; i < snowfall.length; i++) {
+      var f = snowfall[i];
+      f.y += f.v * dt;
+      if (f.y > h) { f.y -= h + 4; f.x = Math.random() * VW; }
+      var x = (f.x + Math.sin(t * 0.8 + f.ph) * 3 + VW) % VW;
+      c.fillStyle = 'rgba(255,255,255,' + f.a + ')';
+      c.fillRect(Math.round(x), Math.round(top + f.y), f.size, f.size);
+    }
+  }
+  function footprints(c, t) {
+    if (outside && player.moving) {
+      if (lastStep) stepGap += Math.hypot(player.x - lastStep.x, player.y - lastStep.y);
+      if (stepGap > 5) {
+        stepGap = 0;
+        var side = (prints.length % 2) ? 1.5 : -1.5, horiz = player.dir === 1 || player.dir === 2;
+        prints.push({ x: player.x + (horiz ? 0 : side), y: player.y - 1 + (horiz ? side * 0.6 : 0), t: t });
+        if (prints.length > 80) prints.shift();
+      }
+    }
+    lastStep = { x: player.x, y: player.y };
+    for (var i = 0; i < prints.length; i++) {
+      var age = (t - prints[i].t) / 14;
+      if (age >= 1) continue;
+      c.fillStyle = 'rgba(110,130,165,' + (0.4 * (1 - age)).toFixed(2) + ')';
+      c.fillRect(Math.round(prints[i].x - 1), Math.round(prints[i].y), 2, 1);
+    }
   }
 
   function renderOutside(t) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(bgOut, 0, -Math.round(camY * K));
     ctx.setTransform(K, 0, 0, K, 0, -Math.round(camY * K));
+    if (WINTER) footprints(ctx, t);
     var list = [{ y: player.y, draw: drawPlayer }, { y: FLAG.y, draw: function (c) { drawFlag(c, t); } }, { y: WARRIOR.y, draw: drawWarrior }];
     trees.forEach(function (o) { list.push({ y: o.y, draw: function (c) { drawTree(c, o); } }); });
     list.sort(function (a, b) { return a.y - b.y; });
     list.forEach(function (o) { o.draw(ctx); });
+    if (WINTER) drawSnowfall(ctx, t, 0, OUT_H);
   }
 
   // ---- The pit below the chapel, where Saint Gregory tells his story ----
@@ -895,6 +987,17 @@
     list.sort(function (a, b) { return a.y - b.y; });
     list.forEach(function (o) { o.draw(ctx); });
 
+    if (WINTER) [[28, 40], [188, 40]].forEach(function (wpos) {
+      ctx.save();
+      ctx.beginPath(); ctx.moveTo(wpos[0], wpos[1] + 52); ctx.lineTo(wpos[0], wpos[1] + 12);
+      ctx.arc(wpos[0] + 12, wpos[1] + 12, 12, Math.PI, 0); ctx.lineTo(wpos[0] + 24, wpos[1] + 52); ctx.closePath();
+      ctx.clip();
+      for (var i = 0; i < 9; i++) {
+        var fy = ((i * 0.37 + t * (0.18 + (i % 3) * 0.05)) % 1) * 56, fx = (i * 7.3 + Math.sin(t + i) * 2 + 24) % 24;
+        R(ctx, Math.round(wpos[0] + fx), Math.round(wpos[1] - 2 + fy), 1, 1, 'rgba(255,255,255,0.9)');
+      }
+      ctx.restore();
+    });
     R(ctx, 97, 91, 2, 3, '#ffb84a'); R(ctx, 141, 91, 2, 3, '#ffb84a');
     flame(ctx, 97, 94, t, 1); flame(ctx, 142, 94, t, 2);
 

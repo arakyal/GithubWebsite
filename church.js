@@ -295,29 +295,47 @@
   // ---- Sprites ----
   function shadow(c, x, y, w) { c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(x, y, w, 2.5, 0, 0, 7); c.fill(); }
 
+  // The player wears the Arakyal Vine and Cross Hoodie: black, with the vine, grapes and
+  // cross printed tone-on-tone across the chest and sleeves, and Arakyal stitched on the hood
   function drawPlayer(c) {
-    var p = player, HAIR = '#1d1410', TEE = '#eeeae2', PANTS = '#15130f';
+    var p = player, HAIR = '#1d1410', HOOD = '#151518', EDGE = '#26262b', PRINT = '#4b4b54', PANTS = '#1c2233';
     var step = p.moving ? Math.floor(p.walk * 8) % 2 : -1;
     var x = Math.round(p.x) - 6, y = Math.round(p.y) - 18;
     shadow(c, p.x, p.y, 6);
     R(c, x + 3, y + 13, 6, 3, PANTS);
     R(c, x + 3, y + 16, 2, step === 0 ? 1 : 2, PANTS); R(c, x + 7, y + 16, 2, step === 1 ? 1 : 2, PANTS);
     if (step === 1) y -= 1;   // bob while walking
-    R(c, x + 2, y + 7, 8, 7, TEE);
+    R(c, x + 2, y + 7, 8, 7, HOOD);
+    R(c, x + 2, y + 13, 8, 1, EDGE);                       // ribbed hem
     R(c, x + 3, y + 1, 6, 6, SKIN);
-    if (p.dir === 0) {          // facing the door
-      R(c, x + 1, y + 7, 1, 3, TEE); R(c, x + 10, y + 7, 1, 3, TEE); R(c, x + 1, y + 10, 1, 3, SKIN); R(c, x + 10, y + 10, 1, 3, SKIN);
+    if (p.dir === 0 || p.dir === 3) {
+      R(c, x + 1, y + 7, 1, 6, HOOD); R(c, x + 10, y + 7, 1, 6, HOOD);   // long sleeves
+      R(c, x + 1, y + 7, 1, 1, EDGE); R(c, x + 10, y + 7, 1, 1, EDGE);
+      R(c, x + 1, y + 9, 1, 1, PRINT); R(c, x + 10, y + 9, 1, 1, PRINT); // vine running down the sleeves
+      R(c, x + 1, y + 13, 1, 1, SKIN); R(c, x + 10, y + 13, 1, 1, SKIN);
+    }
+    if (p.dir === 0) {          // facing the door: the chest print, drawstrings and pocket
+      R(c, x + 3, y + 7, 6, 1, EDGE);                                    // hood around the neck
+      R(c, x + 2, y + 9, 8, 1, PRINT);                                   // the vine across the chest
+      R(c, x + 3, y + 10, 1, 1, PRINT); R(c, x + 8, y + 10, 1, 1, PRINT); // grape clusters
+      R(c, x + 6, y + 8, 1, 3, PRINT); R(c, x + 5, y + 9, 3, 1, '#5c5c66'); // the cross at its centre
+      R(c, x + 4, y + 8, 1, 2, '#3a3a40'); R(c, x + 8, y + 8, 1, 2, '#3a3a40'); // drawstrings
+      R(c, x + 4, y + 11, 4, 2, '#0e0e10');                              // front pocket
       R(c, x + 2, y, 8, 2, HAIR); R(c, x + 2, y + 2, 1, 2, HAIR); R(c, x + 9, y + 2, 1, 2, HAIR);
       R(c, x + 4, y + 4, 1, 1, HAIR); R(c, x + 7, y + 4, 1, 1, HAIR); R(c, x + 4, y + 6, 4, 1, '#3a2a20');
-    } else if (p.dir === 3) {   // facing the altar: the tee's back print shows
-      R(c, x + 1, y + 7, 1, 3, TEE); R(c, x + 10, y + 7, 1, 3, TEE); R(c, x + 1, y + 10, 1, 3, SKIN); R(c, x + 10, y + 10, 1, 3, SKIN);
+    } else if (p.dir === 3) {   // facing the altar: the hood, with Arakyal stitched across it
       R(c, x + 2, y, 8, 6, HAIR);
-      R(c, x + 4, y + 8, 4, 5, '#8a3a2a'); R(c, x + 5, y + 8, 2, 1, '#e0b050');
+      R(c, x + 3, y + 6, 6, 4, EDGE); R(c, x + 4, y + 10, 4, 1, EDGE);
+      R(c, x + 4, y + 7, 4, 1, '#8c8c96');
+      R(c, x + 2, y + 9, 1, 1, PRINT); R(c, x + 9, y + 9, 1, 1, PRINT);
     } else {
       var left = p.dir === 1;
       R(c, x + 2, y, 8, 2, HAIR); R(c, left ? x + 6 : x + 2, y + 2, 4, 4, HAIR);
       R(c, left ? x + 4 : x + 7, y + 4, 1, 1, HAIR); R(c, left ? x + 3 : x + 6, y + 6, 3, 1, '#3a2a20');
-      R(c, x + 5, y + 8, 2, 2, '#d9d4ca'); R(c, x + 5, y + 10, 2, 3, SKIN);
+      R(c, left ? x + 8 : x + 2, y + 6, 2, 3, EDGE);                    // the hood at the back of the neck
+      R(c, x + 5, y + 8, 2, 5, EDGE); R(c, x + 5, y + 10, 1, 1, PRINT);  // sleeve, with the vine on it
+      R(c, x + 5, y + 13, 2, 1, SKIN);
+      R(c, left ? x + 3 : x + 8, y + 9, 1, 1, PRINT);
     }
   }
 

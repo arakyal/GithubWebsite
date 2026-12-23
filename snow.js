@@ -1,10 +1,13 @@
 /* Winter snow: falling flakes that settle in little drifts on the tops of photos,
-   buttons and panels, drawn on one canvas behind the header.
+   buttons and panels.
+   - Falling flakes and flying snowballs are drawn on one fixed canvas over the page.
+     Each drift is drawn on its own small canvas placed in the page itself, so it
+     scrolls with its photo and never comes loose from the edge.
    - Runs December to February only; outside that the snowflake button stays hidden.
    - The snowflake button (.snow-toggle) turns it on and off; the choice is remembered.
    - Starts off for visitors who ask their device to reduce motion (they can turn it on).
-   - With a mouse, moving over a drift starts a snowball that follows the pointer and
-     grows as it rolls through more snow (and catches falling flakes); click to throw it.
+   - With a mouse, moving over a drift starts a snowball. It rolls along the top edge
+     under the pointer, picking up snow and growing; click to throw it.
      On touch screens, tapping a drift scoops it up and tosses it.
      Snowballs burst where they land and leave a bit of snow.
    - Never blocks taps, and pauses while the tab is hidden. */
@@ -16,6 +19,10 @@
   var LEDGES = '.card-media, .btn, .order-open, .insta-cell, .panel, .story-photo, .giving-panel, .gallery-main, .look img, footer';
   var COL = 4;        // drift resolution in px
   var MAX_PILE = 7;   // tallest a drift can get, in px
+  var ABOVE = 12;     // drift canvas height above the edge (pile plus its shadow)
+  var BELOW = 3;      // and below it, for the soft shadow
+  var GRAVITY = 1500; // px per second squared, for snowballs
+  var MAX_BALL = 26;  // biggest snowball radius, in px
 
   var toggles = Array.prototype.slice.call(document.querySelectorAll('.snow-toggle'));
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -23,14 +30,13 @@
   try { saved = localStorage.getItem(KEY); } catch (e) {}
   var on = saved ? saved === 'on' : !reduce;
 
-  var canvas, ctx, flakes = [], ledges = [], live = [], w = 0, h = 0, dpr = 1, last = 0, raf = 0, ledgeTimer = 0;
-  var balls = [], bits = [], held = null, grabbing = false;
-  var GRAVITY = 1500; // px per second squared, for snowballs
-  var MAX_BALL = 26;  // biggest snowball radius, in px
-  function ballRadius(snow) { return Math.min(MAX_BALL, 3 + Math.sqrt(snow) * 1.3); }
-  var piles = new WeakMap();
+  var canvas, ctx, layer, flakes = [], ledges = [], live = [], w = 0, h = 0, dpr = 1, last = 0, raf = 0, ledgeTimer = 0;
+  var balls = [], bits = [], held = null, grabbing = false, pointer = null, wasLight = null;
+  var piles = new WeakMap();   // element -> Float32Array of drift heights
+  var drifts = [];             // { el, cv, cx, l, t, wd } drift canvases in the page
 
   function isLight() { return document.documentElement.dataset.theme === 'light'; }
+  function ballRadius(snow) { return Math.min(MAX_BALL, 3 + Math.sqrt(snow) * 1.3); }
 
   function makeFlake(anywhere) {
     var r = 1.2 + Math.random() * 2.6; // bigger flakes are nearer, so fall faster
@@ -51,13 +57,30 @@
   function pileFor(el, width) {
     var cols = Math.max(1, Math.ceil(width / COL));
     var p = piles.get(el);
-    if (!p || p.length !== cols) { p = new Float32Array(cols); piles.set(el, p); }
+    if (!p || p.length !== cols) { p = new Float32Array(cols); p.dirty = true; piles.set(el, p); }
     return p;
+  }
+
+  function driftFor(el) {
+    for (var i = 0; i < drifts.length; i++) if (drifts[i].el === el) return drifts[i];
+    var cv = document.createElement('canvas');
+    cv.setAttribute('aria-hidden', 'true');
+    cv.style.cssText = 'position:absolute;pointer-events:none;';
+    layer.appendChild(cv);
+    var d = { el: el, cv: cv, cx: cv.getContext('2d'), l: null, t: null, wd: 0 };
+    drifts.push(d);
+    return d;
   }
 
   function findLedges() {
     ledges = Array.prototype.slice.call(document.querySelectorAll(LEDGES)).filter(function (el) {
       return el.offsetWidth > 40 && el.offsetHeight > 20 && !el.closest('dialog, .drawer');
+    });
+    // Drop drifts whose element has gone or is hidden now
+    drifts = drifts.filter(function (d) {
+      if (ledges.indexOf(d.el) !== -1) return true;
+      d.cv.remove();
+      return false;
     });
   }
 
@@ -70,72 +93,56 @@
     while (flakes.length < target) flakes.push(makeFlake(true));
     flakes.length = target;
     findLedges();
+    drifts.forEach(function (d) { d.wd = 0; }); // resize their canvases on next draw
   }
 
+  // Where the ledges near the screen are right now (they move as the page scrolls)
   function measure() {
     live = [];
     for (var n = 0; n < ledges.length; n++) {
       var r = ledges[n].getBoundingClientRect();
-      if (r.bottom < 0 || r.top > h || r.width < 40) continue;
-      live.push({ l: r.left, r: r.right, t: r.top, p: pileFor(ledges[n], r.width) });
+      if (r.bottom < -200 || r.top > h + 200 || r.width < 40) continue;
+      live.push({ el: ledges[n], l: r.left, r: r.right, t: r.top, b: r.bottom, p: pileFor(ledges[n], r.width) });
     }
   }
 
-  // Which drift (if any) is under the pointer, with enough snow to make a ball
-  function driftAt(x, y) {
-    for (var m = 0; m < live.length; m++) {
-      var L = live[m];
-      if (x < L.l || x >= L.r) continue;
-      var c = Math.min(L.p.length - 1, Math.floor((x - L.l) / COL));
-      var ph = Math.max(L.p[c], c > 0 ? L.p[c - 1] : 0, c < L.p.length - 1 ? L.p[c + 1] : 0);
-      if (ph >= 2 && y >= L.t - ph - 8 && y <= L.t + 2) return { L: L, c: c };
-    }
-    return null;
-  }
-
-  // Scoop the snow around column c into a ball; the drift there is cleared
-  function scoop(hit, x, y) {
-    var p = hit.L.p, got = 0;
-    for (var k = -6; k <= 6; k++) {
-      var j = hit.c + k;
-      if (j < 0 || j >= p.length) continue;
-      var take = p[j] * (Math.abs(k) <= 3 ? 1 : 0.5);
-      got += take; p[j] -= take;
-    }
-    return { x: x, y: Math.min(y, hit.L.t - 4), vx: 0, vy: 0, snow: got, r: Math.max(4, ballRadius(got)), track: [] };
-  }
-
-  // A snowball carried by the mouse picks up the snow it rolls through
-  function gather(b, dt) {
-    var before = b.snow;
-    for (var m = 0; m < live.length; m++) {
-      var L = live[m];
-      if (b.x + b.r < L.l || b.x - b.r > L.r || b.y - b.r > L.t + 2 || b.y + b.r < L.t - MAX_PILE - 2) continue;
-      var c0 = Math.max(0, Math.floor((b.x - b.r - L.l) / COL));
-      var c1 = Math.min(L.p.length - 1, Math.floor((b.x + b.r - L.l) / COL));
-      for (var j = c0; j <= c1; j++) {
-        if (b.y + b.r < L.t - L.p[j] - 1) continue;
-        var take = Math.min(L.p[j], 45 * dt);
-        L.p[j] -= take; b.snow += take * 0.6;
+  // Draw each drift on its own canvas, pinned in the page right on its element's top edge
+  function drawDrifts(light) {
+    var o = layer.getBoundingClientRect();
+    var themeChanged = light !== wasLight;
+    wasLight = light;
+    for (var q = 0; q < live.length; q++) {
+      var D = live[q], p = D.p, any = false;
+      for (var z = 0; z < p.length; z++) if (p[z] > 0.3) { any = true; break; }
+      if (!any && !drifts.some(function (d) { return d.el === D.el; })) continue;
+      var d = driftFor(D.el);
+      var wd = Math.ceil(D.r - D.l);
+      var L = Math.round((D.l - o.left) * 10) / 10, T = Math.round((D.t - o.top) * 10) / 10;
+      if (L !== d.l || T !== d.t) {
+        d.cv.style.transform = 'translate(' + L + 'px,' + (T - ABOVE) + 'px)';
+        d.l = L; d.t = T;
       }
-    }
-    var target = ballRadius(b.snow);
-    b.r += (target - b.r) * Math.min(1, dt * 8); // grow smoothly
-    // A tiny ball started by brushing past a drift melts if you move on
-    b.idle = b.snow > before || b.snow >= 3 ? 0 : (b.idle || 0) + dt;
-    if (b.idle > 1.5) { balls.splice(balls.indexOf(b), 1); held = null; setGrab(false); }
-  }
-
-  function splat(b, L) {
-    var count = Math.round(10 + b.r * 1.5);
-    for (var i = 0; i < count; i++) {
-      var ang = -Math.PI * Math.random();
-      var sp = 60 + Math.random() * (120 + b.r * 10);
-      bits.push({ x: b.x, y: b.y, vx: Math.cos(ang) * sp + b.vx * 0.15, vy: Math.sin(ang) * sp, r: 0.8 + Math.random() * 1.8, life: 0.5 + Math.random() * 0.4, age: 0 });
-    }
-    if (L) {
-      var c = Math.min(L.p.length - 1, Math.max(0, Math.floor((b.x - L.l) / COL)));
-      deposit(L.p, c, b.r * 0.6);
+      if (wd !== d.wd) {
+        d.wd = wd;
+        d.cv.width = Math.round(wd * dpr); d.cv.height = Math.round((ABOVE + BELOW) * dpr);
+        d.cv.style.width = wd + 'px'; d.cv.style.height = (ABOVE + BELOW) + 'px';
+        d.cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        p.dirty = true;
+      }
+      if (!p.dirty && !themeChanged) continue;
+      p.dirty = false;
+      var c = d.cx;
+      c.clearRect(0, 0, wd, ABOVE + BELOW);
+      if (!any) continue;
+      c.fillStyle = light ? '#ffffff' : 'rgba(250, 251, 255, 0.95)';
+      c.shadowColor = light ? 'rgba(40, 60, 90, 0.28)' : 'rgba(0, 0, 0, 0.3)';
+      c.shadowBlur = 3;
+      c.beginPath();
+      c.moveTo(0, ABOVE + 0.5);
+      for (var s = 0; s < p.length; s++) c.lineTo(Math.min(s * COL + COL / 2, wd), ABOVE - p[s]);
+      c.lineTo(wd, ABOVE + 0.5);
+      c.closePath();
+      c.fill();
     }
   }
 
@@ -146,6 +153,123 @@
       if (j < 0 || j >= p.length) continue;
       p[j] = Math.min(MAX_PILE, p[j] + amount * (k === 0 ? 1 : (k === -1 || k === 1) ? 0.6 : 0.25));
     }
+    p.dirty = true;
+  }
+
+  function colAt(L, x) { return Math.min(L.p.length - 1, Math.max(0, Math.floor((x - L.l) / COL))); }
+
+  // Which drift (if any) is under the pointer, with enough snow to make a ball
+  function driftAt(x, y) {
+    for (var m = 0; m < live.length; m++) {
+      var L = live[m];
+      if (x < L.l || x >= L.r) continue;
+      var c = colAt(L, x);
+      var ph = Math.max(L.p[c], c > 0 ? L.p[c - 1] : 0, c < L.p.length - 1 ? L.p[c + 1] : 0);
+      if (ph >= 2 && y >= L.t - ph - 8 && y <= L.t + 2) return { L: L, c: c };
+    }
+    return null;
+  }
+
+  // Touch: scoop the snow around column c into a ball; the drift there is cleared
+  function scoop(hit, x) {
+    var p = hit.L.p, got = 0;
+    for (var k = -6; k <= 6; k++) {
+      var j = hit.c + k;
+      if (j < 0 || j >= p.length) continue;
+      var take = p[j] * (Math.abs(k) <= 3 ? 1 : 0.5);
+      got += take; p[j] -= take;
+    }
+    p.dirty = true;
+    var r = Math.max(4, ballRadius(got));
+    return { x: x, y: hit.L.t - r, vx: 0, vy: 0, snow: got, r: r, spin: 0, track: [] };
+  }
+
+  // The ledge a carried ball should roll along: the one under the pointer,
+  // anywhere over the element or a little above its top edge
+  function ledgeUnder(x, y) {
+    var best = null, bestD = 1e9;
+    for (var m = 0; m < live.length; m++) {
+      var L = live[m];
+      if (x < L.l || x > L.r || y < L.t - 70 || y > L.b) continue;
+      var dd = Math.abs(y - L.t);
+      if (dd < bestD) { best = L; bestD = dd; }
+    }
+    return best;
+  }
+
+  // Move a carried ball: roll along the top edge under the pointer, picking up snow
+  function carry(b, dt) {
+    if (!pointer) return;
+    var L = ledgeUnder(pointer.x, pointer.y);
+    var ease = Math.min(1, dt * 14), ox = b.x;
+    if (L) {
+      var tx = Math.max(L.l + b.r * 0.5, Math.min(L.r - b.r * 0.5, pointer.x));
+      b.x += (tx - b.x) * ease;
+      var c = colAt(L, b.x);
+      b.y = L.t - L.p[c] - b.r + 1; // sits on the snow, right on the edge
+      gather(b, L, dt);
+    } else {
+      // Off any edge: carried in the hand
+      b.x += (pointer.x - b.x) * ease;
+      b.y += (pointer.y - b.y) * ease;
+      b.idle = b.snow >= 3 ? 0 : (b.idle || 0) + dt;
+    }
+    b.spin += (b.x - ox) / b.r; // turning as it rolls
+    b.r += (ballRadius(b.snow) - b.r) * Math.min(1, dt * 8); // grow smoothly
+    // A tiny ball started by brushing past a drift melts if you move on
+    if (b.idle > 1.5) { balls.splice(balls.indexOf(b), 1); held = null; setGrab(false); }
+  }
+
+  function gather(b, L, dt) {
+    var before = b.snow;
+    var c0 = colAt(L, b.x - b.r * 0.9), c1 = colAt(L, b.x + b.r * 0.9);
+    for (var j = c0; j <= c1; j++) {
+      var take = Math.min(L.p[j], 45 * dt);
+      if (take > 0) { L.p[j] -= take; b.snow += take * 0.6; }
+    }
+    if (b.snow > before) L.p.dirty = true;
+    b.idle = b.snow > before || b.snow >= 3 ? 0 : (b.idle || 0) + dt;
+  }
+
+  function splat(b, L) {
+    var count = Math.round(10 + b.r * 1.5);
+    for (var i = 0; i < count; i++) {
+      var ang = -Math.PI * Math.random();
+      var sp = 60 + Math.random() * (120 + b.r * 10);
+      bits.push({ x: b.x, y: b.y, vx: Math.cos(ang) * sp + b.vx * 0.15, vy: Math.sin(ang) * sp, r: 0.8 + Math.random() * 1.8, life: 0.5 + Math.random() * 0.4, age: 0 });
+    }
+    if (L) deposit(L.p, colAt(L, b.x), b.r * 0.6);
+  }
+
+  // A snowball with a little texture that turns as it rolls; the light stays put
+  var SPECKS = [[0.55, 0.3, 0.13], [0.35, 2.2, 0.1], [0.7, 3.6, 0.09], [0.2, 4.8, 0.08], [0.62, 5.5, 0.11], [0.45, 1.3, 0.07]];
+  function drawBall(b, light) {
+    ctx.save();
+    var g = ctx.createRadialGradient(b.x - b.r * 0.35, b.y - b.r * 0.4, b.r * 0.1, b.x, b.y, b.r);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(1, light ? '#d3dbe6' : '#dde3ec');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.clip();
+    ctx.shadowColor = 'transparent';
+    ctx.translate(b.x, b.y);
+    ctx.rotate(b.spin);
+    // packed-snow lumps and a seam, so the turning shows
+    ctx.fillStyle = 'rgba(140, 155, 178, 0.35)';
+    for (var i = 0; i < SPECKS.length; i++) {
+      var s = SPECKS[i];
+      ctx.beginPath();
+      ctx.arc(Math.cos(s[1]) * s[0] * b.r, Math.sin(s[1]) * s[0] * b.r, Math.max(0.8, s[2] * b.r), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(140, 155, 178, 0.35)';
+    ctx.lineWidth = Math.max(0.8, b.r * 0.07);
+    ctx.beginPath();
+    ctx.arc(0, b.r * 1.15, b.r * 1.05, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.stroke();
+    ctx.restore();
   }
 
   function frame(t) {
@@ -154,8 +278,6 @@
     var dt = last ? Math.min((t - last) / 1000, 0.05) : 0.016;
     last = t;
     ctx.clearRect(0, 0, w, h);
-
-    // Where the visible ledges are this frame (they move as the page scrolls)
     measure();
 
     // White flakes with a faint shadow show on photos and the dark theme;
@@ -177,7 +299,7 @@
         for (var m = 0; m < live.length; m++) {
           var L = live[m];
           if (x < L.l || x >= L.r) continue;
-          var c = Math.min(L.p.length - 1, Math.floor((x - L.l) / COL));
+          var c = colAt(L, x);
           var top = L.t - L.p[c];
           if (f.py <= top && f.y >= top) { deposit(L.p, c, f.r * 0.55); landed = true; break; }
         }
@@ -195,32 +317,18 @@
       ctx.fill();
     }
 
-    // Draw the drifts as soft white ridges sitting on each ledge
-    ctx.fillStyle = light ? '#ffffff' : 'rgba(250, 251, 255, 0.95)';
+    // Snowballs: a carried one rolls along the edge under the pointer,
+    // thrown ones arc, spin and burst where they land
     ctx.shadowColor = light ? 'rgba(40, 60, 90, 0.28)' : 'rgba(0, 0, 0, 0.3)';
     ctx.shadowBlur = 3;
-    for (var q = 0; q < live.length; q++) {
-      var D = live[q], any = false;
-      for (var z = 0; z < D.p.length; z++) if (D.p[z] > 0.3) { any = true; break; }
-      if (!any) continue;
-      ctx.beginPath();
-      ctx.moveTo(D.l, D.t + 0.5);
-      for (var s = 0; s < D.p.length; s++) {
-        ctx.lineTo(Math.min(D.l + s * COL + COL / 2, D.r), D.t - D.p[s]);
-      }
-      ctx.lineTo(D.r, D.t + 0.5);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    // Snowballs: held ones follow the pointer, thrown ones arc and burst where they land
-    if (held && held.carried) gather(held, dt);
+    if (held && held.carried) carry(held, dt);
     for (var bI = balls.length - 1; bI >= 0; bI--) {
       var b = balls[bI];
       if (b !== held) {
         var oy = b.y;
         b.vy += GRAVITY * dt;
         b.x += b.vx * dt; b.y += b.vy * dt;
+        b.spin += b.vx * dt / b.r;
         if (b.x < b.r) { b.x = b.r; b.vx = -b.vx * 0.5; }
         if (b.x > w - b.r) { b.x = w - b.r; b.vx = -b.vx * 0.5; }
         var hitL = null;
@@ -228,21 +336,14 @@
           for (var lm = 0; lm < live.length; lm++) {
             var LL = live[lm];
             if (b.x < LL.l || b.x >= LL.r) continue;
-            var lc = Math.min(LL.p.length - 1, Math.floor((b.x - LL.l) / COL));
-            var lt = LL.t - LL.p[lc] - b.r;
+            var lt = LL.t - LL.p[colAt(LL, b.x)] - b.r;
             if (oy <= lt && b.y >= lt) { b.y = lt + b.r; hitL = LL; break; }
           }
         }
         if (hitL) { splat(b, hitL); balls.splice(bI, 1); continue; }
         if (b.y - b.r > h) { balls.splice(bI, 1); continue; }
       }
-      var g = ctx.createRadialGradient(b.x - b.r * 0.35, b.y - b.r * 0.4, b.r * 0.1, b.x, b.y, b.r);
-      g.addColorStop(0, '#ffffff');
-      g.addColorStop(1, light ? '#d6dde8' : '#dfe5ee');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-      ctx.fill();
+      drawBall(b, light);
     }
 
     // Bits of a burst snowball
@@ -260,6 +361,7 @@
     }
     ctx.globalAlpha = 1;
 
+    drawDrifts(light);
     raf = requestAnimationFrame(frame);
   }
 
@@ -268,10 +370,17 @@
       canvas = document.createElement('canvas');
       canvas.setAttribute('aria-hidden', 'true');
       canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40;';
-      document.body.appendChild(canvas);
       ctx = canvas.getContext('2d');
       window.addEventListener('resize', function () { if (on) resize(); });
     }
+    if (!layer) {
+      // Holds the drift canvases; sits in the page so they scroll with it
+      layer = document.createElement('div');
+      layer.setAttribute('aria-hidden', 'true');
+      layer.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:40;';
+    }
+    document.body.appendChild(layer);
+    document.body.appendChild(canvas);
     canvas.style.display = '';
     resize();
     // Photos and panels shift as images load and sections fade in, so re-check now and then
@@ -286,6 +395,9 @@
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
     if (canvas) { ctx.clearRect(0, 0, w, h); canvas.style.display = 'none'; }
+    if (layer) layer.remove();
+    drifts.forEach(function (d) { d.cv.remove(); });
+    drifts = [];
     piles = new WeakMap(); // melt the drifts
     flakes = []; balls = []; bits = []; live = []; held = null;
     setGrab(false);
@@ -363,23 +475,20 @@
     measure();
     var hit = driftAt(e.clientX, e.clientY);
     if (!hit) return;
-    held = scoop(hit, e.clientX, e.clientY);
+    held = scoop(hit, e.clientX);
     balls.push(held);
     swallowClick = true; // scooping shouldn't also press the button underneath
   }, true);
 
   document.addEventListener('pointermove', function (e) {
     if (!on || e.pointerType !== 'mouse') return;
-    if (held && held.carried) {
-      held.x = e.clientX; held.y = e.clientY;
-      track(held, e);
-      return;
-    }
+    pointer = { x: e.clientX, y: e.clientY };
+    if (held && held.carried) { track(held, e); return; }
     if (held) return;
-    // Mouse over a drift: start a snowball that follows the pointer
+    // Mouse over a drift: start a snowball that rolls along the edge
     var hit = driftAt(e.clientX, e.clientY);
     if (!hit) return;
-    held = { x: e.clientX, y: e.clientY, vx: 0, vy: 0, snow: 0, r: 3, track: [], carried: true };
+    held = { x: e.clientX, y: hit.L.t - 3, vx: 0, vy: 0, snow: 0, r: 3, spin: 0, track: [], carried: true };
     track(held, e);
     balls.push(held);
     setGrab(true);
@@ -388,7 +497,7 @@
   document.addEventListener('click', function (e) {
     if (swallowClick) { swallowClick = false; e.preventDefault(); e.stopPropagation(); }
   }, true);
-  document.addEventListener('pointerup', function (e) {
+  document.addEventListener('pointerup', function () {
     if (held && !held.carried) release('toss');
     setTimeout(function () { swallowClick = false; }, 0);
   });

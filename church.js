@@ -372,6 +372,7 @@
   var FLAG = { x: 176, y: 129 };
   var trees = [{ x: 128, y: 266 }, { x: 219, y: 310 }, { x: 212, y: 204 }];
   var WARRIOR = { x: 136, y: 326 };
+  var NATIVITY = { x: 128, y: 200 };   // winter only
   // The skyline of the hill: it rises to its summit on the right, where the flag stands
   function ridge(x) { return 152 - 30 * Math.exp(-Math.pow((x - 176) / 48, 2)) - 6 * Math.exp(-Math.pow((x - 40) / 60, 2)); }
 
@@ -381,6 +382,7 @@
     if (x < 108 && y < 296) return false;                             // the church and the ground behind it
     if (Math.abs(x - FLAG.x) < 5 && y > FLAG.y - 5 && y < FLAG.y + 2) return false;
     if (Math.abs(x - WARRIOR.x) < 15 && y > WARRIOR.y - 7 && y < WARRIOR.y + 2) return false;
+    if (WINTER && Math.abs(x - NATIVITY.x) < 19 && y > NATIVITY.y - 8 && y < NATIVITY.y + 2) return false;
     for (var i = 0; i < trees.length; i++) if (Math.abs(x - trees[i].x) < 6 && y > trees[i].y - 5 && y < trees[i].y + 2) return false;
     return true;
   }
@@ -398,6 +400,12 @@
       { title: 'The Tricolour', text: 'The Armenian flag flies from the summit, red, blue and orange, with the cross and the vine above it.' }
     ] }
   ];
+  if (WINTER) outThings.push({ x: NATIVITY.x, y: NATIVITY.y + 6, r: 20, label: 'Visit the manger', pages: [
+    { pic: 'nativity', title: 'The Nativity', text: 'Mary and Joseph keep watch over the Christ child in the manger, under the star that led the Magi to Bethlehem.' },
+    { title: 'Armenian Christmas', hy: 'Քրիստոս ծնաւ եւ յայտնեցաւ', say: 'Kristos dznav yev haytnetsav!', text: 'Christ is born and revealed! Armenians celebrate Christmas on January 6, together with Theophany, the baptism of Christ in the Jordan.' },
+    { title: 'The Answer', hy: 'Օրհնեալ է յայտնութիւնն Քրիստոսի', say: 'Orhnyal e haytnutyunn Kristosi!', text: 'Blessed is the revelation of Christ! This is how the greeting is answered.' },
+    { title: 'Shnorhavor Surb Dznund', text: 'Merry Christmas from Arakyal. Շնորհավոր Սուրբ Ծնունդ.' }
+  ] });
 
   function buildOutside() {
     bgOut.width = VW * K; bgOut.height = OUT_H * K;
@@ -517,7 +525,74 @@
     }
   }
 
-  function drawTree(c, o) {
+  // In winter the trees are Christmas trees: snowy tiers, ornaments in the tricolour,
+  // twinkling lights and a gold star
+  var BAUBLES = [[-4, -8], [3, -10], [-1, -14], [5, -7], [-3, -19], [2, -22], [-2, -27], [3, -30], [0, -34], [-5, -11], [1, -17]];
+  function drawChristmasTree(c, o, t) {
+    var x = o.x, y = o.y, i;
+    shadow(c, x, y, 8);
+    R(c, x - 1, y - 6, 2, 6, '#5a4026');
+    [[7, 6, 21], [6, 16, 31], [5, 26, 41]].forEach(function (tier) {
+      var hw = tier[0], b = y - tier[1], tp = y - tier[2];
+      poly(c, [x - hw, b, x, tp, x + hw, b], '#2f5a2c');
+      poly(c, [x, tp, x + hw, b, x, b], '#244a22');
+      R(c, x - hw + 1, b - 1, hw * 2 - 2, 1, SNOW);
+      R(c, x - 1, tp + 1, 2, 1, SNOW);
+    });
+    var cols = ['#D90012', '#0033A0', '#F2A800'];
+    for (i = 0; i < BAUBLES.length; i++) {
+      var bx = x + BAUBLES[i][0], by = y + BAUBLES[i][1];
+      R(c, bx, by, 1, 1, cols[i % 3]);
+      var tw = Math.sin(t * 3 + i * 1.7 + o.x);
+      if (tw > 0.55) R(c, bx, by, 1, 1, 'rgba(255,244,200,' + ((tw - 0.55) * 2).toFixed(2) + ')');
+    }
+    var glow = 0.25 + 0.15 * Math.sin(t * 2 + o.y);
+    disc(c, x + 0.5, y - 43, 3.5, 'rgba(242,193,78,' + glow.toFixed(2) + ')');
+    R(c, x, y - 46, 1, 6, BRIGHT_GOLD); R(c, x - 2, y - 44, 5, 1, BRIGHT_GOLD); R(c, x - 1, y - 45, 3, 3, BRIGHT_GOLD);
+  }
+
+  // The Nativity: a snowy wooden stable with Mary, Joseph and the Christ child, a lamb, and the star
+  function drawNativity(c, X, Y, t) {
+    var i;
+    shadow(c, X, Y, 22);
+    R(c, X - 15, Y - 23, 30, 21, '#4a3420');                                  // back wall
+    for (i = -13; i < 15; i += 4) R(c, X + i, Y - 23, 1, 21, 'rgba(0,0,0,0.25)');
+    disc(c, X, Y - 9, 13, 'rgba(255,190,90,0.16)');                             // lamplight
+    R(c, X - 15, Y - 3, 30, 3, '#c9a24a'); R(c, X - 15, Y - 3, 30, 1, '#e0c060'); // straw
+    R(c, X - 17, Y - 25, 3, 25, '#6b4a2b'); R(c, X + 14, Y - 25, 3, 25, '#6b4a2b'); // posts
+    R(c, X - 16, Y - 25, 1, 25, '#8a6a3a'); R(c, X + 15, Y - 25, 1, 25, '#8a6a3a');
+    poly(c, [X - 21, Y - 23, X, Y - 36, X + 21, Y - 23], '#7a5532');            // roof
+    poly(c, [X, Y - 36, X + 21, Y - 23, X, Y - 23], '#5e4027');
+    poly(c, [X - 22, Y - 23, X, Y - 37, X + 22, Y - 23, X + 17, Y - 25, X + 9, Y - 27, X, Y - 32, X - 9, Y - 27, X - 17, Y - 25], SNOW);
+    poly(c, [X, Y - 37, X + 22, Y - 23, X + 17, Y - 25, X + 9, Y - 27, X, Y - 32], SNOW_SHADE);
+    // Mary, kneeling in blue
+    disc(c, X - 9, Y - 14, 3.5, 'rgba(242,193,78,0.45)');
+    R(c, X - 12, Y - 11, 6, 9, '#1f3f7a'); R(c, X - 9, Y - 11, 3, 9, '#183263');
+    R(c, X - 11, Y - 16, 5, 5, '#1f3f7a'); R(c, X - 10, Y - 15, 3, 3, SKIN);
+    // Joseph, standing with his staff
+    disc(c, X + 9, Y - 17, 3.5, 'rgba(242,193,78,0.45)');
+    R(c, X + 6, Y - 14, 6, 12, '#7a5a3a'); R(c, X + 9, Y - 14, 3, 12, '#654a30');
+    R(c, X + 7, Y - 19, 4, 5, '#5a3a1e'); R(c, X + 8, Y - 18, 2, 3, SKIN); R(c, X + 8, Y - 16, 2, 1, '#4a3020');
+    R(c, X + 12, Y - 21, 1, 19, '#a07a48'); R(c, X + 11, Y - 22, 2, 1, '#a07a48');
+    // The manger, with the Christ child in swaddling clothes
+    disc(c, X + 0.5, Y - 9, 3, 'rgba(242,193,78,0.55)');
+    R(c, X - 5, Y - 6, 11, 3, '#8a5a32'); R(c, X - 5, Y - 3, 1, 3, '#6b4a2b'); R(c, X + 5, Y - 3, 1, 3, '#6b4a2b');
+    R(c, X - 5, Y - 7, 11, 1, '#e0c060');
+    R(c, X - 3, Y - 9, 6, 2, '#f1e6c8'); R(c, X + 2, Y - 10, 2, 2, SKIN);
+    // A lamb outside
+    R(c, X - 27, Y - 5, 7, 4, '#eeeae2'); R(c, X - 27, Y - 6, 6, 1, '#f7f4ee');
+    R(c, X - 29, Y - 6, 3, 3, '#3a3029'); R(c, X - 26, Y - 1, 1, 2, '#3a3029'); R(c, X - 22, Y - 1, 1, 2, '#3a3029');
+    // The star over the stable
+    var g = 0.3 + 0.2 * Math.sin(t * 2.2);
+    var sg = c.createRadialGradient(X + 0.5, Y - 45.5, 0, X + 0.5, Y - 45.5, 8);
+    sg.addColorStop(0, 'rgba(255,225,140,' + g.toFixed(2) + ')'); sg.addColorStop(1, 'rgba(255,225,140,0)');
+    R(c, X - 8, Y - 54, 17, 17, sg);
+    R(c, X, Y - 51, 1, 12, BRIGHT_GOLD); R(c, X - 4, Y - 46, 9, 1, BRIGHT_GOLD); R(c, X - 1, Y - 47, 3, 3, '#fff3c4');
+    R(c, X, Y - 39, 1, 2, 'rgba(242,193,78,0.6)');
+  }
+
+  function drawTree(c, o, t) {
+    if (WINTER) { drawChristmasTree(c, o, t || 0); return; }
     shadow(c, o.x, o.y, 6);
     R(c, o.x - 1, o.y - 8, 2, 8, '#5a4026');
     R(c, o.x - 4, o.y - 34, 8, 28, '#3f5a2c'); R(c, o.x - 3, o.y - 39, 6, 6, '#3f5a2c'); R(c, o.x - 2, o.y - 42, 4, 4, '#3f5a2c');
@@ -576,7 +651,8 @@
     ctx.setTransform(K, 0, 0, K, 0, -Math.round(camY * K));
     if (WINTER) footprints(ctx, t);
     var list = [{ y: player.y, draw: drawPlayer }, { y: FLAG.y, draw: function (c) { drawFlag(c, t); } }, { y: WARRIOR.y, draw: drawWarrior }];
-    trees.forEach(function (o) { list.push({ y: o.y, draw: function (c) { drawTree(c, o); } }); });
+    trees.forEach(function (o) { list.push({ y: o.y, draw: function (c) { drawTree(c, o, t); } }); });
+    if (WINTER) list.push({ y: NATIVITY.y, draw: function (c) { drawNativity(c, NATIVITY.x, NATIVITY.y, t); } });
     list.sort(function (a, b) { return a.y - b.y; });
     list.forEach(function (o) { o.draw(ctx); });
     if (WINTER) drawSnowfall(ctx, t, 0, OUT_H);
@@ -710,6 +786,16 @@
     var c = picEl.getContext('2d'), k = 3;
     c.setTransform(k, 0, 0, k, 0, 0);
     if (kind === 'ararat') { drawArarat(c); return; }
+    if (kind === 'nativity') {
+      var night = c.createLinearGradient(0, 0, 0, 84);
+      night.addColorStop(0, '#0b1230'); night.addColorStop(1, '#2c3d6e');
+      R(c, 0, 0, 200, 84, night);
+      var sr = seeded(41);
+      for (var si = 0; si < 40; si++) R(c, (sr() * 200) | 0, (sr() * 60) | 0, 1, 1, 'rgba(255,255,255,' + (0.3 + sr() * 0.6).toFixed(2) + ')');
+      R(c, 0, 84, 200, 26, SNOW); R(c, 0, 84, 200, 2, SNOW_SHADE);
+      c.save(); c.translate(100, 104); c.scale(1.6, 1.6); drawNativity(c, 0, 0, 1); c.restore();
+      return;
+    }
     stone(c, seeded(7), 0, 0, 200, 110);
     R(c, 0, 0, 200, 110, 'rgba(8,5,3,0.55)');
     if (kind === 'icon') {

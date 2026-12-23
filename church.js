@@ -401,7 +401,7 @@
     ] }
   ];
   if (WINTER) outThings.push({ x: NATIVITY.x, y: NATIVITY.y + 6, r: 20, label: 'Visit the manger', pages: [
-    { pic: 'nativity', title: 'The Nativity', text: 'Mary and Joseph keep watch over the Christ child in the manger, under the star that led the Magi to Bethlehem.' },
+    { pic: 'nativity', title: 'The Nativity', text: 'Mary and Joseph keep watch over the Christ child in the manger, under the star that led the Three Wise Men to Bethlehem.' },
     { title: 'Armenian Christmas', hy: 'Քրիստոս ծնաւ եւ յայտնեցաւ', say: 'Kristos dznav yev haytnetsav!', text: 'Christ is born and revealed! Armenians celebrate Christmas on January 6, together with Theophany, the baptism of Christ in the Jordan.' },
     { title: 'The Answer', hy: 'Օրհնեալ է յայտնութիւնն Քրիստոսի', say: 'Orhnyal e haytnutyunn Kristosi!', text: 'Blessed is the revelation of Christ! This is how the greeting is answered.' },
     { title: 'Shnorhavor Surb Dznund', text: 'Merry Christmas from Arakyal. Շնորհավոր Սուրբ Ծնունդ.' }

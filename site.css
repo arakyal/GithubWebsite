@@ -1122,3 +1122,17 @@ dialog.of[open]{animation:of-pop 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);}
     margin-left:auto; margin-right:auto;
   }
 }
+
+/* Snow on/off (snow.js shows these buttons in winter only) */
+.snow-toggle{
+  background:none; border:none; padding:6px; margin:-6px; cursor:pointer;
+  color:inherit; display:inline-flex; align-items:center;
+  -webkit-appearance:none; appearance:none;
+  transition:opacity 0.2s ease, transform 0.4s ease;
+}
+.snow-toggle[hidden]{display:none;}
+.snow-toggle svg{width:15px; height:15px;}
+.snow-toggle[aria-pressed="false"]{opacity:0.4;}
+.snow-toggle:hover{transform:rotate(30deg);}
+.snow-toggle.show-sm{margin-left:12px;}
+@media (min-width:1100px){ .snow-toggle.show-sm{display:none;} }

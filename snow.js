@@ -3,8 +3,10 @@
    - Runs December to February only; outside that the snowflake button stays hidden.
    - The snowflake button (.snow-toggle) turns it on and off; the choice is remembered.
    - Starts off for visitors who ask their device to reduce motion (they can turn it on).
-   - Press on a drift to scoop it into a snowball; drag and let go to throw it
-     (a tap just tosses it). Snowballs burst where they land and leave a bit of snow.
+   - With a mouse, moving over a drift starts a snowball that follows the pointer and
+     grows as it rolls through more snow (and catches falling flakes); click to throw it.
+     On touch screens, tapping a drift scoops it up and tosses it.
+     Snowballs burst where they land and leave a bit of snow.
    - Never blocks taps, and pauses while the tab is hidden. */
 (function () {
   var month = new Date().getMonth(); // 0 = January
@@ -24,6 +26,8 @@
   var canvas, ctx, flakes = [], ledges = [], live = [], w = 0, h = 0, dpr = 1, last = 0, raf = 0, ledgeTimer = 0;
   var balls = [], bits = [], held = null, grabbing = false;
   var GRAVITY = 1500; // px per second squared, for snowballs
+  var MAX_BALL = 26;  // biggest snowball radius, in px
+  function ballRadius(snow) { return Math.min(MAX_BALL, 3 + Math.sqrt(snow) * 1.3); }
   var piles = new WeakMap();
 
   function isLight() { return document.documentElement.dataset.theme === 'light'; }
@@ -98,14 +102,35 @@
       var take = p[j] * (Math.abs(k) <= 3 ? 1 : 0.5);
       got += take; p[j] -= take;
     }
-    var ball = { x: x, y: Math.min(y, hit.L.t - 4), vx: 0, vy: 0, r: Math.max(4, Math.min(10, 2.5 + Math.sqrt(got) * 1.1)), track: [] };
-    return ball;
+    return { x: x, y: Math.min(y, hit.L.t - 4), vx: 0, vy: 0, snow: got, r: Math.max(4, ballRadius(got)), track: [] };
+  }
+
+  // A snowball carried by the mouse picks up the snow it rolls through
+  function gather(b, dt) {
+    var before = b.snow;
+    for (var m = 0; m < live.length; m++) {
+      var L = live[m];
+      if (b.x + b.r < L.l || b.x - b.r > L.r || b.y - b.r > L.t + 2 || b.y + b.r < L.t - MAX_PILE - 2) continue;
+      var c0 = Math.max(0, Math.floor((b.x - b.r - L.l) / COL));
+      var c1 = Math.min(L.p.length - 1, Math.floor((b.x + b.r - L.l) / COL));
+      for (var j = c0; j <= c1; j++) {
+        if (b.y + b.r < L.t - L.p[j] - 1) continue;
+        var take = Math.min(L.p[j], 45 * dt);
+        L.p[j] -= take; b.snow += take * 0.6;
+      }
+    }
+    var target = ballRadius(b.snow);
+    b.r += (target - b.r) * Math.min(1, dt * 8); // grow smoothly
+    // A tiny ball started by brushing past a drift melts if you move on
+    b.idle = b.snow > before || b.snow >= 3 ? 0 : (b.idle || 0) + dt;
+    if (b.idle > 1.5) { balls.splice(balls.indexOf(b), 1); held = null; setGrab(false); }
   }
 
   function splat(b, L) {
-    for (var i = 0; i < 14; i++) {
+    var count = Math.round(10 + b.r * 1.5);
+    for (var i = 0; i < count; i++) {
       var ang = -Math.PI * Math.random();
-      var sp = 60 + Math.random() * 180;
+      var sp = 60 + Math.random() * (120 + b.r * 10);
       bits.push({ x: b.x, y: b.y, vx: Math.cos(ang) * sp + b.vx * 0.15, vy: Math.sin(ang) * sp, r: 0.8 + Math.random() * 1.8, life: 0.5 + Math.random() * 0.4, age: 0 });
     }
     if (L) {
@@ -157,6 +182,10 @@
           if (f.py <= top && f.y >= top) { deposit(L.p, c, f.r * 0.55); landed = true; break; }
         }
       }
+      if (!landed && held && held.carried) {
+        var dx = x - held.x, dy = f.y - held.y;
+        if (dx * dx + dy * dy < held.r * held.r) { held.snow += f.r * 0.25; landed = true; }
+      }
       if (landed || f.y - f.r > h) { flakes[i] = makeFlake(false); continue; }
       f.py = f.y;
 
@@ -185,6 +214,7 @@
     }
 
     // Snowballs: held ones follow the pointer, thrown ones arc and burst where they land
+    if (held && held.carried) gather(held, dt);
     for (var bI = balls.length - 1; bI >= 0; bI--) {
       var b = balls[bI];
       if (b !== held) {
@@ -283,60 +313,88 @@
   function setGrab(v) {
     if (v === grabbing) return;
     grabbing = v;
-    document.documentElement.style.cursor = v ? 'grab' : '';
+    document.documentElement.style.cursor = v ? 'grabbing' : '';
   }
 
-  function release(e, tossOnly) {
+  // Let go of the held snowball: 'throw' uses the pointer's recent speed,
+  // 'toss' pops it up, 'drop' just lets it fall
+  function release(how) {
     if (!held) return;
     var b = held, tr = b.track, now = performance.now();
     held = null;
-    // Throw with the pointer's speed over its last ~100ms; a tap just tosses it up
-    var first = null;
-    for (var i = 0; i < tr.length; i++) if (now - tr[i].t < 100) { first = tr[i]; break; }
-    var lastP = tr[tr.length - 1];
-    if (!tossOnly && first && lastP && lastP.t - first.t > 10) {
-      var s = 1000 / (lastP.t - first.t);
-      b.vx = (lastP.x - first.x) * s; b.vy = (lastP.y - first.y) * s;
-      var sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy), cap = 2600;
-      if (sp > cap) { b.vx *= cap / sp; b.vy *= cap / sp; }
+    b.carried = false;
+    b.vx = 0; b.vy = 0;
+    if (how === 'throw') {
+      var first = null, lastP = tr[tr.length - 1];
+      for (var i = 0; i < tr.length; i++) if (now - tr[i].t < 120) { first = tr[i]; break; }
+      if (first && lastP && lastP.t - first.t > 10) {
+        var k = 1000 / (lastP.t - first.t);
+        b.vx = (lastP.x - first.x) * k * 1.3; b.vy = (lastP.y - first.y) * k * 1.3 - 250;
+        var sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy), cap = 2800;
+        if (sp > cap) { b.vx *= cap / sp; b.vy *= cap / sp; }
+      }
+      if (Math.abs(b.vx) + Math.abs(b.vy + 250) < 80) how = 'toss'; // mouse was still
     }
-    if (tossOnly || Math.abs(b.vx) + Math.abs(b.vy) < 60) {
-      b.vx = (Math.random() - 0.5) * 240; b.vy = -380 - Math.random() * 120;
-    }
-    document.documentElement.style.cursor = '';
-    grabbing = false;
+    if (how === 'toss') { b.vx = (Math.random() - 0.5) * 300; b.vy = -520 - Math.random() * 160; }
+    setGrab(false);
+  }
+
+  function track(b, e) {
+    b.track.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+    if (b.track.length > 12) b.track.shift();
+  }
+
+  var swallowClick = false;
+  function interactive(el) {
+    return el && el.closest && el.closest('a, button, input, select, textarea, summary, label, [role="button"]');
   }
 
   document.addEventListener('pointerdown', function (e) {
-    if (!on || held || (e.button && e.button !== 0)) return;
+    if (!on || (e.button && e.button !== 0)) return;
+    if (held && held.carried) {
+      // Click to throw the snowball you've been rolling
+      track(held, e);
+      release('throw');
+      if (!interactive(e.target)) { e.preventDefault(); swallowClick = true; }
+      return;
+    }
+    if (held || e.pointerType === 'mouse') return;
+    // Touch: tap a drift to scoop it up and toss it
     measure();
     var hit = driftAt(e.clientX, e.clientY);
     if (!hit) return;
     held = scoop(hit, e.clientX, e.clientY);
-    held.track.push({ x: e.clientX, y: e.clientY, t: performance.now() });
     balls.push(held);
     swallowClick = true; // scooping shouldn't also press the button underneath
-    if (e.pointerType === 'mouse') { e.preventDefault(); document.documentElement.style.cursor = 'grabbing'; grabbing = true; }
   }, true);
 
   document.addEventListener('pointermove', function (e) {
-    if (!on) return;
-    if (held) {
+    if (!on || e.pointerType !== 'mouse') return;
+    if (held && held.carried) {
       held.x = e.clientX; held.y = e.clientY;
-      held.track.push({ x: e.clientX, y: e.clientY, t: performance.now() });
-      if (held.track.length > 12) held.track.shift();
-    } else if (e.pointerType === 'mouse') {
-      setGrab(!!driftAt(e.clientX, e.clientY));
+      track(held, e);
+      return;
     }
+    if (held) return;
+    // Mouse over a drift: start a snowball that follows the pointer
+    var hit = driftAt(e.clientX, e.clientY);
+    if (!hit) return;
+    held = { x: e.clientX, y: e.clientY, vx: 0, vy: 0, snow: 0, r: 3, track: [], carried: true };
+    track(held, e);
+    balls.push(held);
+    setGrab(true);
   }, { passive: true });
 
-  var swallowClick = false;
   document.addEventListener('click', function (e) {
     if (swallowClick) { swallowClick = false; e.preventDefault(); e.stopPropagation(); }
   }, true);
-  document.addEventListener('pointerup', function (e) { release(e, false); setTimeout(function () { swallowClick = false; }, 0); });
-  document.addEventListener('pointercancel', function (e) { release(e, true); });
-  window.addEventListener('blur', function () { release(null, true); });
+  document.addEventListener('pointerup', function (e) {
+    if (held && !held.carried) release('toss');
+    setTimeout(function () { swallowClick = false; }, 0);
+  });
+  document.addEventListener('pointercancel', function () { if (held && !held.carried) release('toss'); });
+  document.documentElement.addEventListener('mouseleave', function () { release('drop'); });
+  window.addEventListener('blur', function () { release('drop'); });
 
   document.addEventListener('visibilitychange', function () {
     if (on && !document.hidden && !raf) { last = 0; raf = requestAnimationFrame(frame); }
